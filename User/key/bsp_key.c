@@ -1,7 +1,22 @@
 #include "bsp_key.h"
 
-static uint8_t s_key1Pressed = 0;
-static uint8_t s_key2Pressed = 0;
+/* event flags set inside the EXTI ISR, consumed by the main loop */
+static volatile uint8_t s_key1Event = 0;
+static volatile uint8_t s_key2Event = 0;
+
+/**
+  * @brief  Short busy-loop delay for key debounce
+  * @param  None
+  * @retval None
+  */
+static void KEY_Delay(void)
+{
+    volatile uint32_t i;
+    for (i = 0; i < 5000u; i++)
+    {
+        /* empty */
+    }
+}
 
 /**
   * @brief  Configure KEY1 (PA0) and KEY2 (PC13) as floating inputs
@@ -26,41 +41,111 @@ void KEY_GPIO_Config(void)
 }
 
 /**
-  * @brief  Detect one fresh key press (rising edge, returns KEY_ON only once per press)
-  * @param  GPIOx: key port
-  * @param  GPIO_Pin: key pin
-  * @retval KEY_ON if a new press is detected, otherwise KEY_OFF
+  * @brief  Configure EXTI lines and NVIC for the two keys
+  *         KEY1 (PA0)  -> EXTI0,  rising edge (press = high)
+  *         KEY2 (PC13) -> EXTI13, rising edge (press = high)
+  * @param  None
+  * @retval None
   */
-uint8_t KEY_Scan(GPIO_TypeDef* GPIOx, uint16_t GPIO_Pin)
+void KEY_EXTI_Config(void)
 {
-    uint8_t *pressed;
+    EXTI_InitTypeDef EXTI_InitStructure;
+    NVIC_InitTypeDef NVIC_InitStructure;
 
-    if (GPIOx == KEY1_GPIO_PORT && GPIO_Pin == KEY1_GPIO_PIN)
-    {
-        pressed = &s_key1Pressed;
-    }
-    else
-    {
-        pressed = &s_key2Pressed;
-    }
+    /* AFIO clock is required for EXTI line mapping */
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_AFIO, ENABLE);
 
-    if (GPIO_ReadInputDataBit(GPIOx, GPIO_Pin) == KEY_ON)
+    /* map GPIO pins to EXTI lines */
+    GPIO_EXTILineConfig(KEY1_GPIO_PORTSRC, KEY1_GPIO_PINSRC);
+    GPIO_EXTILineConfig(KEY2_GPIO_PORTSRC, KEY2_GPIO_PINSRC);
+
+    /* KEY1: EXTI0, rising edge, interrupt mode */
+    EXTI_InitStructure.EXTI_Line    = KEY1_EXTI_LINE;
+    EXTI_InitStructure.EXTI_Mode    = EXTI_Mode_Interrupt;
+    EXTI_InitStructure.EXTI_Trigger = EXTI_Trigger_Rising;
+    EXTI_InitStructure.EXTI_LineCmd = ENABLE;
+    EXTI_Init(&EXTI_InitStructure);
+
+    /* KEY2: EXTI13, rising edge, interrupt mode (same settings) */
+    EXTI_InitStructure.EXTI_Line = KEY2_EXTI_LINE;
+    EXTI_Init(&EXTI_InitStructure);
+
+    /* NVIC: EXTI0 (KEY1) */
+    NVIC_InitStructure.NVIC_IRQChannel                   = KEY1_EXTI_IRQn;
+    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 0x00;
+    NVIC_InitStructure.NVIC_IRQChannelSubPriority        = 0x00;
+    NVIC_InitStructure.NVIC_IRQChannelCmd                = ENABLE;
+    NVIC_Init(&NVIC_InitStructure);
+
+    /* NVIC: EXTI15_10, covers EXTI13 (KEY2) */
+    NVIC_InitStructure.NVIC_IRQChannel = KEY2_EXTI_IRQn;
+    NVIC_Init(&NVIC_InitStructure);
+}
+
+/**
+  * @brief  Consume the KEY1 press event (clears the flag)
+  * @param  None
+  * @retval 1 if a new press has occurred, otherwise 0
+  */
+uint8_t KEY1_GetPress(void)
+{
+    if (s_key1Event)
     {
-        if (*pressed == 0)
+        s_key1Event = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/**
+  * @brief  Consume the KEY2 press event (clears the flag)
+  * @param  None
+  * @retval 1 if a new press has occurred, otherwise 0
+  */
+uint8_t KEY2_GetPress(void)
+{
+    if (s_key2Event)
+    {
+        s_key2Event = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/**
+  * @brief  EXTI0 interrupt handler - KEY1 (PA0)
+  * @param  None
+  * @retval None
+  */
+void EXTI0_IRQHandler(void)
+{
+    if (EXTI_GetITStatus(KEY1_EXTI_LINE) != RESET)
+    {
+        /* debounce: wait and re-read the pin before accepting the press */
+        KEY_Delay();
+        if (GPIO_ReadInputDataBit(KEY1_GPIO_PORT, KEY1_GPIO_PIN) == KEY_ON)
         {
-            /* simple debounce: read the pin again before accepting the press */
-            if (GPIO_ReadInputDataBit(GPIOx, GPIO_Pin) == KEY_ON)
-            {
-                *pressed = 1;
-                return KEY_ON;
-            }
+            s_key1Event = 1;
         }
+        EXTI_ClearITPendingBit(KEY1_EXTI_LINE);
     }
-    else
-    {
-        /* key released, ready for the next press */
-        *pressed = 0;
-    }
+}
 
-    return KEY_OFF;
+/**
+  * @brief  EXTI15_10 interrupt handler - KEY2 (PC13 -> EXTI13)
+  * @param  None
+  * @retval None
+  */
+void EXTI15_10_IRQHandler(void)
+{
+    if (EXTI_GetITStatus(KEY2_EXTI_LINE) != RESET)
+    {
+        /* debounce: wait and re-read the pin before accepting the press */
+        KEY_Delay();
+        if (GPIO_ReadInputDataBit(KEY2_GPIO_PORT, KEY2_GPIO_PIN) == KEY_ON)
+        {
+            s_key2Event = 1;
+        }
+        EXTI_ClearITPendingBit(KEY2_EXTI_LINE);
+    }
 }

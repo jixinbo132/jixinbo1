@@ -3,12 +3,15 @@
 "..\..\output\core_cm3.o"
 "..\..\output\system_stm32f10x.o"
 "..\..\output\misc.o"
+"..\..\output\stm32f10x_exti.o"
 "..\..\output\stm32f10x_gpio.o"
 "..\..\output\stm32f10x_rcc.o"
+"..\..\output\stm32f10x_usart.o"
 "..\..\output\main.o"
 "..\..\output\bsp_led.o"
 "..\..\output\bsp_beep.o"
 "..\..\output\bsp_key.o"
+"..\..\output\bsp_usart.o"
 --library_type=microlib --strict --scatter "..\..\Output\KEY_LED_BEEP.sct"
 --summary_stderr --info summarysizes --map --xref --callgraph --symbols
 --info sizes --info totals --info unused --info veneers

@@ -8,7 +8,7 @@
  *   LED_R -> PB5
  *   LED_G -> PB0
  *   LED_B -> PB1
- *   low level turns the LED on, high level turns it off.
+ * low level turns the LED on, high level turns it off.
  */
 #define LED_R_GPIO_PORT    GPIOB
 #define LED_R_GPIO_CLK     RCC_APB2Periph_GPIOB
@@ -30,10 +30,15 @@
 #define LED_B_ON()         GPIO_ResetBits(LED_B_GPIO_PORT, LED_B_GPIO_PIN)
 #define LED_B_OFF()        GPIO_SetBits(LED_B_GPIO_PORT, LED_B_GPIO_PIN)
 
-#define LED_R_TOGGLE()     (GPIOB->ODR ^= LED_R_GPIO_PIN)
-#define LED_G_TOGGLE()     (GPIOB->ODR ^= LED_G_GPIO_PIN)
-#define LED_B_TOGGLE()     (GPIOB->ODR ^= LED_B_GPIO_PIN)
+/* screenshot-style API: 500ms R/off/G/off/B/off cycling */
+void LED_Init(void);
+void LED_ToggleRun(void);
+uint8_t LED_IsRunning(void);
+void LED_Start(void);
+void LED_Stop(void);
+void LED_Tick(void);
 
+/* legacy API */
 void LED_GPIO_Config(void);
 
 #endif /* __BSP_LED_H */

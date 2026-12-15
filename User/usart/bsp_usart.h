@@ -5,6 +5,7 @@
 
 /* USART1 is connected to the on-board CH340G USB-serial converter */
 #define DEBUG_USARTx                  USART1
+#define USART1_BAUDRATE               115200
 #define DEBUG_USART_CLK               RCC_APB2Periph_USART1
 #define DEBUG_USART_APBxClkCmd        RCC_APB2PeriphClockCmd
 #define DEBUG_USART_BAUDRATE          115200
@@ -20,11 +21,14 @@
 #define DEBUG_USART_IRQ               USART1_IRQn
 #define DEBUG_USART_IRQHandler        USART1_IRQHandler
 
+/* screenshot-style API */
+void USART1_Init(uint32_t baudRate);
+void USART1_SendString(char *str);
+uint8_t USART1_GetCommand(void);
+
+/* legacy API */
 void USART_Config(void);
 void USART_SendByte(USART_TypeDef* pUSARTx, uint8_t data);
-
-/* non-blocking receive interface: IRQ stores one char, main loop consumes it */
-uint8_t USART_GetRxFlag(void);
-char    USART_GetRxChar(void);
+void USART_SendString(USART_TypeDef* pUSARTx, char* str);
 
 #endif /* __BSP_USART_H */

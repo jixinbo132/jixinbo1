@@ -28,6 +28,12 @@
 #define KEY_ON              1
 #define KEY_OFF             0
 
+/* screenshot-style API */
+void KEY_Init(void);
+uint8_t KEY_ReadKey1(void);
+uint8_t KEY_ReadKey2(void);
+
+/* legacy API (kept for compatibility) */
 void KEY_GPIO_Config(void);
 void KEY_EXTI_Config(void);
 uint8_t KEY1_GetPress(void);

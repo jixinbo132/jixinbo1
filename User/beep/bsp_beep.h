@@ -15,6 +15,12 @@
 #define BEEP_ON()          GPIO_SetBits(BEEP_GPIO_PORT, BEEP_GPIO_PIN)
 #define BEEP_OFF()         GPIO_ResetBits(BEEP_GPIO_PORT, BEEP_GPIO_PIN)
 
+/* screenshot-style API */
+void BEEP_Init(void);
+void BEEP_Toggle(void);
+uint8_t BEEP_GetState(void);
+
+/* legacy API */
 void BEEP_GPIO_Config(void);
 
 #endif /* __BSP_BEEP_H */

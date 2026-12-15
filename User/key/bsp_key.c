@@ -113,6 +113,37 @@ uint8_t KEY2_GetPress(void)
 }
 
 /**
+  * @brief  Initialize keys: GPIO + EXTI (screenshot-style single entry)
+  * @param  None
+  * @retval None
+  */
+void KEY_Init(void)
+{
+    KEY_GPIO_Config();
+    KEY_EXTI_Config();
+}
+
+/**
+  * @brief  Read and clear the KEY1 press event (screenshot-style)
+  * @param  None
+  * @retval 1 if pressed, otherwise 0
+  */
+uint8_t KEY_ReadKey1(void)
+{
+    return KEY1_GetPress();
+}
+
+/**
+  * @brief  Read and clear the KEY2 press event (screenshot-style)
+  * @param  None
+  * @retval 1 if pressed, otherwise 0
+  */
+uint8_t KEY_ReadKey2(void)
+{
+    return KEY2_GetPress();
+}
+
+/**
   * @brief  EXTI0 interrupt handler - KEY1 (PA0)
   * @param  None
   * @retval None

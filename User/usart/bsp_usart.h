@@ -21,14 +21,12 @@
 #define DEBUG_USART_IRQ               USART1_IRQn
 #define DEBUG_USART_IRQHandler        USART1_IRQHandler
 
-/* screenshot-style API */
+/* char-only API: no printf / no string sending */
 void USART1_Init(uint32_t baudRate);
-void USART1_SendString(char *str);
-uint8_t USART1_GetCommand(void);
+char USART1_GetCommand(void);
 
 /* legacy API */
 void USART_Config(void);
-void USART_SendByte(USART_TypeDef* pUSARTx, uint8_t data);
-void USART_SendString(USART_TypeDef* pUSARTx, char* str);
+void USART_SendByte(USART_TypeDef* pUSARTx, char data);
 
 #endif /* __BSP_USART_H */

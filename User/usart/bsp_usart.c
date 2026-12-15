@@ -1,34 +1,7 @@
 #include "bsp_usart.h"
-#include <stdio.h>
 
-/* redirect printf to USART1: no semihosting, provide _sys_exit */
-#pragma import(__use_no_semihosting)
-
-struct __FILE
-{
-    int handle;
-};
-FILE __stdout;
-
-void _sys_exit(int x)
-{
-    x = x;
-}
-
-/**
-  * @brief  Retarget fputc to USART1 so printf() outputs to the serial port
-  */
-int fputc(int ch, FILE* f)
-{
-    while (USART_GetFlagStatus(DEBUG_USARTx, USART_FLAG_TXE) == RESET)
-    {
-    }
-    USART_SendData(DEBUG_USARTx, (uint8_t)ch);
-    return ch;
-}
-
-/* one-byte command buffer filled by the RX interrupt */
-static volatile uint8_t s_cmdByte = 0;
+/* char-only command buffer filled by the RX interrupt */
+static volatile char s_cmdByte = 0;
 
 /**
   * @brief  Configure USART1: PA9=TX, PA10=RX, RXNE interrupt
@@ -87,9 +60,9 @@ void USART_Config(void)
 }
 
 /**
-  * @brief  Send one byte on USART1 (blocking until transmit buffer is empty)
+  * @brief  Send one char on USART1 (blocking until transmit buffer is empty)
   */
-void USART_SendByte(USART_TypeDef* pUSARTx, uint8_t data)
+void USART_SendByte(USART_TypeDef* pUSARTx, char data)
 {
     while (USART_GetFlagStatus(pUSARTx, USART_FLAG_TXE) == RESET)
     {
@@ -98,48 +71,28 @@ void USART_SendByte(USART_TypeDef* pUSARTx, uint8_t data)
 }
 
 /**
-  * @brief  Send a null-terminated string on USART1
+  * @brief  Consume one received command char (0 = no new command)
   */
-void USART_SendString(USART_TypeDef* pUSARTx, char* str)
+char USART1_GetCommand(void)
 {
-    while (*str != '\0')
-    {
-        USART_SendByte(pUSARTx, (uint8_t)*str);
-        str++;
-    }
-}
-
-/**
-  * @brief  Send a null-terminated string on USART1 (screenshot-style)
-  */
-void USART1_SendString(char *str)
-{
-    USART_SendString(DEBUG_USARTx, str);
-}
-
-/**
-  * @brief  Consume one received command byte (0 = no new command)
-  */
-uint8_t USART1_GetCommand(void)
-{
-    uint8_t cmd = s_cmdByte;
+    char cmd = s_cmdByte;
     s_cmdByte = 0;
     return cmd;
 }
 
 /**
-  * @brief  USART1 interrupt handler: echo back each received byte
+  * @brief  USART1 interrupt handler: echo back each received char
   *         and buffer it as a command for the main loop
   */
 void DEBUG_USART_IRQHandler(void)
 {
-    uint8_t ch;
+    char ch;
 
     if (USART_GetITStatus(DEBUG_USARTx, USART_IT_RXNE) != RESET)
     {
-        ch = (uint8_t)USART_ReceiveData(DEBUG_USARTx);
+        ch = (char)USART_ReceiveData(DEBUG_USARTx);
         s_cmdByte = ch;
-        /* simple feedback: send the byte back to the PC */
+        /* char-only feedback: send the same char back to the PC */
         USART_SendData(DEBUG_USARTx, ch);
     }
 }

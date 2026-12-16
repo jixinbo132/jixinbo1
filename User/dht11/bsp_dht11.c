@@ -1,15 +1,24 @@
 #include "bsp_dht11.h"
 
-/* Polling microsecond delay using SysTick clocked from HCLK (72MHz). */
+/* DWT cycle counter (Cortex-M3). Independent of SysTick, which FreeRTOS owns. */
+#define DWT_CTRL      (*(volatile uint32_t *)0xE0001000UL)
+#define DWT_CYCCNT    (*(volatile uint32_t *)0xE0001004UL)
+#define DEMCR         (*(volatile uint32_t *)0xE000EDFCUL)
+
+static void DHT11_DelayInit(void)
+{
+    DEMCR |= (1UL << 24);        /* TRCENA: enable trace/DWT */
+    DWT_CYCCNT = 0;
+    DWT_CTRL |= (1UL << 0);      /* CYCCNTENA: run cycle counter */
+}
+
 static void DHT11_DelayUs(uint32_t us)
 {
-    SysTick->LOAD = us * (SystemCoreClock / 1000000);
-    SysTick->VAL  = 0;
-    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
-    while ((SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk) == 0)
+    uint32_t start = DWT_CYCCNT;
+    uint32_t cycles = us * (SystemCoreClock / 1000000UL);
+    while ((DWT_CYCCNT - start) < cycles)
     {
     }
-    SysTick->CTRL = 0;
 }
 
 void DHT11_DelayMs(uint32_t ms)
@@ -39,6 +48,7 @@ static void DHT11_ModeInput(void)
 
 void DHT11_Init(void)
 {
+    DHT11_DelayInit();
     RCC_APB2PeriphClockCmd(DHT11_GPIO_CLK, ENABLE);
     DHT11_ModeOutput();
     DHT11_DQ_HIGH();

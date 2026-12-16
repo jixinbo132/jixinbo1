@@ -1,66 +1,73 @@
 #include "stm32f10x.h"
-#include "bsp_led.h"
-#include "bsp_beep.h"
 #include "bsp_usart.h"
+#include "bsp_dht11.h"
 
-/* ==================== SysTick 1ms time base ==================== */
-/* SystemCoreClock = 72MHz, reload = 72000-1 -> one interrupt every 1ms.
-   LED_Tick() advances the precise 500ms R/off/G/off/B/off sequence. */
-void SysTick_Handler(void)
+static void UART_PrintStr(char *str)
 {
-    LED_Tick();
+    while (*str)
+    {
+        USART_SendByte(DEBUG_USARTx, *str++);
+    }
 }
 
-/**
-  * @brief  Main - USART1 char commands control LED and buzzer.
-  *         Send a single char from the serial terminal:
-  *           '1' : LED on  (red / green / blue cycling every 500ms)
-  *           '2' : LED off (all RGB LEDs off)
-  *           '3' : buzzer on
-  *           '4' : buzzer off
-  *         Every received char is echoed back by the USART RX interrupt.
-  *         All serial tx/rx uses char only (no printf, no strings).
-  */
+static void UART_PrintNum(uint16_t num)
+{
+    char digit[5];
+    uint8_t i = 0;
+
+    if (num == 0)
+    {
+        USART_SendByte(DEBUG_USARTx, '0');
+        return;
+    }
+
+    while (num)
+    {
+        digit[i++] = (char)('0' + num % 10);
+        num /= 10;
+    }
+    while (i)
+    {
+        USART_SendByte(DEBUG_USARTx, digit[--i]);
+    }
+}
+
 int main(void)
 {
-    char cmd;
+    DHT11_Data data;
+    uint8_t ret;
 
-    /* init RGB LED (PB5/PB0/PB1), buzzer (PA8) and USART1 (PA9/PA10) */
-    LED_Init();
-    BEEP_Init();
     USART1_Init(USART1_BAUDRATE);
+    DHT11_Init();
 
-    /* 1ms SysTick time base for the 500ms LED sequence */
-    SysTick_Config(SystemCoreClock / 1000);
+    DHT11_DelayMs(2000);   /* sensor needs 2s to stabilize after power-on */
+
+    UART_PrintStr("DHT11 ready\r\n");
 
     while (1)
     {
-        cmd = USART1_GetCommand();   /* 0 = no new command */
-        if (cmd == 0)
+        ret = DHT11_ReadData(&data);
+
+        if (ret == DHT11_OK)
         {
-            continue;
+            UART_PrintStr("Temp: ");
+            if (data.temp_neg) USART_SendByte(DEBUG_USARTx, '-');
+            UART_PrintNum(data.temp_int);
+            USART_SendByte(DEBUG_USARTx, '.');
+            UART_PrintNum(data.temp_dec);
+            UART_PrintStr(" C, Humi: ");
+            UART_PrintNum(data.humi_int);
+            USART_SendByte(DEBUG_USARTx, '.');
+            UART_PrintNum(data.humi_dec);
+            UART_PrintStr(" %RH\r\n");
+        }
+        else
+        {
+            UART_PrintStr("DHT11 error: ");
+            UART_PrintNum(ret);
+            UART_PrintStr("\r\n");
         }
 
-        switch (cmd)
-        {
-            case '1':
-                LED_Start();    /* LED on: R/G/B cycling every 500ms */
-                break;
-
-            case '2':
-                LED_Stop();     /* LED off: all RGB LEDs off */
-                break;
-
-            case '3':
-                BEEP_ON();      /* buzzer on (PA8 high) */
-                break;
-
-            case '4':
-                BEEP_OFF();     /* buzzer off (PA8 low) */
-                break;
-
-            default:
-                break;          /* ignore unknown chars */
-        }
+        DHT11_DelayMs(2000);   /* DHT11 minimum sampling interval 2s */
     }
 }

@@ -9,6 +9,7 @@
 #include "bsp_usart.h"
 #include "bsp_dht11.h"
 #include "app_config.h"
+#include "app_mqtt.h"
 
 /* ============================================================
  * 整合版总开关
@@ -253,6 +254,7 @@ static void Task_DHT11(void *arg)
         {
 #if USE_MONITOR
             MONITOR_SetSensor(&data, 1);   /* 推送数据给液晶显示模块（不重复读总线） */
+            MQTT_SetSensor(&data, 1);     /* 推送数据给物联网任务，由它发布到 MQTT */
 #endif
             UART_PrintStr("Temp: ");
             if (data.temp_neg) USART_SendByte(DEBUG_USARTx, '-');
@@ -269,6 +271,7 @@ static void Task_DHT11(void *arg)
         {
 #if USE_MONITOR
             MONITOR_SetSensor(&data, 0);   /* 读取失败，通知显示模块标记异常 */
+            MQTT_SetSensor(&data, 0);      /* 读取失败时不发布无效数据 */
 #endif
             UART_PrintStr("DHT11 error: ");
             UART_PrintNum(ret);
@@ -291,6 +294,7 @@ int main(void)
     DHT11_Init();
 
     qLed  = xQueueCreate(4, sizeof(uint8_t));
+    MQTT_SetLedQueue(qLed);          /* MQTT 下行命令复用 LED 队列 */
 #if ENABLE_BEEP
     qBeep = xQueueCreate(4, sizeof(uint8_t));
 #endif
@@ -307,6 +311,9 @@ int main(void)
     /* 温湿度双分屏液晶显示任务（独立模块，KEY2 高电平有效切换分屏） */
     xTaskCreate(MONITOR_Task, "LCD", 512, NULL, 2, NULL);
 #endif
+    /* 物联网任务：ESP8266 透传 MQTT，上报温湿度并接收远程控制 */
+    xTaskCreate(MQTT_Task, "MQTT", 512, NULL, 2, NULL);
+
 #if USE_PEDOMETER
     /* MPU-6050 计步任务：50Hz 采样，优先级高于显示任务保证采样节拍 */
     xTaskCreate(PEDO_Task, "PEDO", 256, NULL, 3, NULL);
